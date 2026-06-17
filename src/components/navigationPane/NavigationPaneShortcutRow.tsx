@@ -229,7 +229,8 @@ export function NavigationPaneShortcutRow({ item, context, adjacentFilledClassNa
                 },
                 onContextMenu: (event: React.MouseEvent<HTMLDivElement>) => shortcuts.handleShortcutContextMenu(event, contextTarget),
                 dragHandlers: shortcuts.buildShortcutExternalHandlers(item.key),
-                dragHandleConfig: shortcuts.shortcutDragHandleConfig
+                dragHandleConfig: shortcuts.shortcutDragHandleConfig,
+                hoverPreviewPath: canInteract && note ? note.path : undefined
             };
 
             if (shortcuts.shouldUseShortcutDnd) {
@@ -423,6 +424,7 @@ export function NavigationPaneShortcutRow({ item, context, adjacentFilledClassNa
                     onClick={() => shortcuts.handleRecentNoteActivate(note)}
                     onMouseDown={event => shortcuts.handleShortcutNoteMouseDown(event, note)}
                     onContextMenu={event => shortcuts.handleRecentFileContextMenu(event, note)}
+                    hoverPreviewPath={note.path}
                     nativeDragData={
                         context.isMobile
                             ? undefined

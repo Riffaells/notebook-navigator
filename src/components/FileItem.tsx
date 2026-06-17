@@ -79,6 +79,7 @@ import { useFileItemPills } from './fileItem/useFileItemPills';
 import { ServiceIcon } from './ServiceIcon';
 import { getDrawingFeatureImageSource } from '../utils/drawingFeatureImages';
 import { useDrawingFeatureImage } from '../hooks/useDrawingFeatureImage';
+import { useHoverPreview } from '../hooks/useHoverPreview';
 import { resolveFileRowBackgroundColor } from '../utils/colorUtils';
 import { getWordCountDisplayText } from '../utils/wordCountUtils';
 import { showsCharacterCount, showsWordCount } from '../settings/types';
@@ -1064,6 +1065,14 @@ export const FileItem = React.memo(function FileItem({
         unfinishedTaskTooltipText,
         wordCount
     ]);
+
+    // Hover preview: triggers Obsidian's built-in page preview popup while the
+    // platform modifier (Ctrl/Cmd) is held, matching Obsidian's native hover gating.
+    useHoverPreview(fileRef, {
+        app,
+        linktext: file.path,
+        enabled: !isMobile && settings.showHoverPreview
+    });
 
     // Reveals the file by selecting its folder in navigation pane and showing the file in list pane
     const revealFileInNavigation = () => {

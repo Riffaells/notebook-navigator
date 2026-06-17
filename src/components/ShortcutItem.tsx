@@ -63,6 +63,7 @@ interface ShortcutItemProps {
     dragStyle?: React.CSSProperties;
     isSorting?: boolean;
     nativeDragData?: NativeDragData;
+    hoverPreviewPath?: string;
 }
 
 /**
@@ -101,7 +102,8 @@ export const ShortcutItem = React.memo(function ShortcutItem({
     dragListeners,
     dragStyle,
     isSorting,
-    nativeDragData
+    nativeDragData,
+    hoverPreviewPath
 }: ShortcutItemProps) {
     const settings = useSettingsState();
     const uxPreferences = useUXPreferences();
@@ -226,6 +228,7 @@ export const ShortcutItem = React.memo(function ShortcutItem({
             dragStyle={dragStyle}
             isSorting={isSorting}
             nativeDragData={nativeDragData}
+            hoverPreviewPath={hoverPreviewPath}
         />
     );
 });

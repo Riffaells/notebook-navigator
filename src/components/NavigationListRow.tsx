@@ -20,6 +20,8 @@ import React, { useMemo, useEffect, useRef, useCallback } from 'react';
 import type { CSSProperties } from 'react';
 import type { DraggableSyntheticListeners } from '@dnd-kit/core';
 import { useSettingsState } from '../context/SettingsContext';
+import { useServices } from '../context/ServicesContext';
+import { useHoverPreview } from '../hooks/useHoverPreview';
 import { getIconService, useIconServiceVersion } from '../services/icons';
 import type { ItemType } from '../types';
 import type { ListReorderHandlers } from '../types/listReorder';
@@ -92,6 +94,8 @@ interface NavigationListRowProps {
     dragStyle?: CSSProperties;
     isSorting?: boolean;
     nativeDragData?: NativeDragData;
+    /** Vault path to show in Obsidian's page-preview popover on modifier-hover (note rows only). */
+    hoverPreviewPath?: string;
 }
 
 /**
@@ -135,10 +139,19 @@ export function NavigationListRow({
     dragListeners,
     dragStyle,
     isSorting,
-    nativeDragData
+    nativeDragData,
+    hoverPreviewPath
 }: NavigationListRowProps) {
     const settings = useSettingsState();
+    const { app } = useServices();
     const rowRef = useRef<HTMLDivElement | null>(null);
+
+    // Hover preview: show Obsidian's page-preview popover while Ctrl/Cmd is held (note rows only).
+    useHoverPreview(rowRef, {
+        app,
+        linktext: hoverPreviewPath ?? '',
+        enabled: !Platform.isMobile && settings.showHoverPreview && Boolean(hoverPreviewPath)
+    });
     const chevronRef = useRef<HTMLSpanElement | null>(null);
     const iconRef = useRef<HTMLSpanElement | null>(null);
     const iconVersion = useIconServiceVersion();

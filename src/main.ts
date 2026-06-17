@@ -539,6 +539,13 @@ export default class NotebookNavigatorPlugin extends Plugin implements ISettings
             }
         });
 
+        // Register hover link source so Page Preview plugin recognises this plugin
+        // and exposes a toggle in Settings > Core plugins > Page preview
+        this.registerHoverLinkSource('notebook-navigator', {
+            display: 'Notebook Navigator',
+            defaultMod: true
+        });
+
         // Register view
         this.registerView(NOTEBOOK_NAVIGATOR_VIEW, leaf => {
             return new NotebookNavigatorView(leaf, this);
