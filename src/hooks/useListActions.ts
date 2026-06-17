@@ -692,7 +692,14 @@ export function useListActions({ onManualSortStart, getManualSortNewFileContext 
     const selectionGroupOverride = groupingInfo.normalizedOverride;
     const hasSelectionGroupOverride = groupingInfo.hasCustomOverride;
     const effectiveSelectionGroupOverride = isSelectionManualSortActive
-        ? 'custom'
+        ? resolveEffectiveListGroupingForSort({
+              // Manual sort keeps folder grouping for folder views grouped by folder,
+              // and falls back to custom otherwise.
+              groupBy: selectionGroupOverride ?? 'custom',
+              sortOption: selectionSortSpec.option,
+              selectionType: selectionState.selectionType,
+              isManualSortActive: true
+          })
         : selectionGroupOverride === undefined
           ? undefined
           : resolveEffectiveListGroupingForSort({

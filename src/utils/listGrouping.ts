@@ -49,8 +49,17 @@ export function resolveEffectiveListGroupingForSort({
     isManualSortActive?: boolean;
     isManualSortEditActive?: boolean;
 }): ListNoteGroupingOption {
-    if (isManualSortActive || isManualSortEditActive) {
+    // The drag-to-reorder edit panel always flattens into a single custom list.
+    if (isManualSortEditActive) {
         return 'custom';
+    }
+
+    // Manual sort behaves like any property sort: keep the folder structure when the
+    // user explicitly groups a folder view by folder, so notes stay ordered by the
+    // manual-sort field within each folder (and the folder groups themselves are
+    // ordered by their folder note rank). Other cases fall back to custom groups.
+    if (isManualSortActive) {
+        return selectionType === ItemType.FOLDER && groupBy === 'folder' ? 'folder' : 'custom';
     }
 
     if (getSortField(sortOption) === 'property') {

@@ -35,6 +35,8 @@ interface FlattenFolderTreeOptions {
     childSortOrderOverrides?: Record<string, AlphaSortOrder>;
     /** Resolves the string used when alphabetically sorting folders */
     getFolderSortName?: (folder: TFolder) => string;
+    /** Resolves a folder's manual sort rank (from its folder note); ranked folders sort before unranked siblings */
+    getFolderSortRank?: (folder: TFolder) => number | null;
     /** Additional exclusion check applied per folder */
     isFolderExcluded?: (folder: TFolder) => boolean;
 }
@@ -168,6 +170,7 @@ function walkOrderedFolderTree({
     defaultSortOrder,
     childSortOrderOverrides,
     getFolderSortName,
+    getFolderSortRank,
     isFolderExcluded,
     level = 0,
     visitedPaths = new Set<string>(),
@@ -195,6 +198,28 @@ function walkOrderedFolderTree({
         return a.path.localeCompare(b.path);
     };
 
+    const compareSiblingFolders = (order: AlphaSortOrder) => {
+        const compareByName = compareFolderNames(order);
+        if (!getFolderSortRank) {
+            return compareByName;
+        }
+
+        return (a: TFolder, b: TFolder) => {
+            const rankA = getFolderSortRank(a);
+            const rankB = getFolderSortRank(b);
+            if (rankA !== null && rankB !== null && rankA !== rankB) {
+                return rankA - rankB;
+            }
+            if (rankA !== null && rankB === null) {
+                return -1;
+            }
+            if (rankA === null && rankB !== null) {
+                return 1;
+            }
+            return compareByName(a, b);
+        };
+    };
+
     const isExcluded = (folder: TFolder): boolean => {
         const isExcludedByPattern = excludePatterns.length > 0 && isFolderInExcludedFolder(folder, excludePatterns);
         const isExcludedByRule = isFolderExcluded ? isFolderExcluded(folder) : false;
@@ -207,12 +232,12 @@ function walkOrderedFolderTree({
         }
 
         const order = getEffectiveChildSortOrder(parentPath);
-        const compareByName = compareFolderNames(order);
+        const compareSiblings = compareSiblingFolders(order);
         const sortedFolders = folders.slice();
         if (parentPath === '/') {
-            return sortedFolders.sort((left, right) => compareFolderOrderWithFallback(left, right, rootOrderMap, compareByName));
+            return sortedFolders.sort((left, right) => compareFolderOrderWithFallback(left, right, rootOrderMap, compareSiblings));
         }
-        return sortedFolders.sort(compareByName);
+        return sortedFolders.sort(compareSiblings);
     };
 
     const walkChildren = (parentPath: string, folders: TFolder[], currentLevel: number) => {
@@ -304,6 +329,7 @@ export function flattenFolderTree(
         defaultSortOrder: options.defaultSortOrder,
         childSortOrderOverrides: options.childSortOrderOverrides,
         getFolderSortName: options.getFolderSortName,
+        getFolderSortRank: options.getFolderSortRank,
         isFolderExcluded: options.isFolderExcluded,
         level,
         visitedPaths,
@@ -339,6 +365,7 @@ export function buildVisibleFolderTraversalState({
     defaultSortOrder,
     childSortOrderOverrides,
     getFolderSortName,
+    getFolderSortRank,
     isFolderExcluded,
     includeDescendantSiblingGroups = true
 }: BuildVisibleFolderTraversalStateParams): VisibleFolderTraversalState {
@@ -350,6 +377,7 @@ export function buildVisibleFolderTraversalState({
         defaultSortOrder,
         childSortOrderOverrides,
         getFolderSortName,
+        getFolderSortRank,
         isFolderExcluded,
         onSiblingGroup: ({ parentPath, entries }) => {
             siblingPathsByParent.set(

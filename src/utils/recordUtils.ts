@@ -17,6 +17,7 @@
  */
 
 import type { CollapsedPinnedContexts, NavigatorContext, PinnedSectionCollapseKey } from '../types';
+import { isRecord } from './typeGuards';
 
 /**
  * Rebuilds a record into a null-prototype object, optionally validating entries.
@@ -141,6 +142,134 @@ export function getMatchingRecordValue(record: Record<string, unknown> | null | 
     }
 
     return record[matchingKey];
+}
+
+export interface NestedRecordTarget {
+    parent: Record<string, unknown>;
+    key: string;
+}
+
+function splitNestedRecordKeySegments(targetKey: string): string[] | null {
+    const segments = targetKey.split('.').map(segment => segment.trim());
+    if (segments.length < 2 || segments.some(segment => segment.length === 0)) {
+        return null;
+    }
+    return segments;
+}
+
+/**
+ * Resolves a record key that may address a nested object via dot notation
+ * (e.g. `obsi.order` matching `obsi: { order: 2 }`). Literal keys, including
+ * keys that contain dots, take precedence over nested traversal. With
+ * `createMissingSegments`, intermediate records are created as needed; when the
+ * path is blocked by a non-record value the literal dotted key is used as
+ * fallback, which reads back correctly because literal keys take precedence.
+ */
+export function findNestedRecordTarget(
+    record: Record<string, unknown>,
+    targetKey: string,
+    createMissingSegments: boolean
+): NestedRecordTarget | null {
+    const literalKey = findMatchingRecordKey(record, targetKey);
+    if (literalKey !== null) {
+        return { parent: record, key: literalKey };
+    }
+
+    const segments = splitNestedRecordKeySegments(targetKey);
+    if (!segments) {
+        return createMissingSegments ? { parent: record, key: targetKey } : null;
+    }
+
+    let parent = record;
+    for (let index = 0; index < segments.length - 1; index++) {
+        const segment = segments[index];
+        const matchedKey = findMatchingRecordKey(parent, segment);
+        const existing = matchedKey === null ? undefined : parent[matchedKey];
+        if (isRecord(existing)) {
+            parent = existing;
+            continue;
+        }
+        if (!createMissingSegments) {
+            return null;
+        }
+        if (existing !== undefined) {
+            return { parent: record, key: targetKey };
+        }
+        const created: Record<string, unknown> = {};
+        parent[segment] = created;
+        parent = created;
+    }
+
+    const leafSegment = segments[segments.length - 1];
+    const leafKey = findMatchingRecordKey(parent, leafSegment);
+    if (leafKey !== null) {
+        return { parent, key: leafKey };
+    }
+    return createMissingSegments ? { parent, key: leafSegment } : null;
+}
+
+export function getMatchingNestedRecordValue(record: Record<string, unknown> | null | undefined, targetKey: string): unknown {
+    if (!record) {
+        return undefined;
+    }
+
+    const target = findNestedRecordTarget(record, targetKey, false);
+    return target === null ? undefined : target.parent[target.key];
+}
+
+/**
+ * Deletes every match for the key: literal top-level keys plus the nested
+ * dot-path leaf. Intermediate records left empty by the removal are dropped.
+ */
+export function deleteNestedRecordKey(record: Record<string, unknown>, targetKey: string): boolean {
+    const normalizedTargetKey = casefold(targetKey);
+    if (!normalizedTargetKey) {
+        return false;
+    }
+
+    let didChange = false;
+    Object.keys(record).forEach(key => {
+        if (casefold(key) === normalizedTargetKey) {
+            delete record[key];
+            didChange = true;
+        }
+    });
+
+    const segments = splitNestedRecordKeySegments(targetKey);
+    if (!segments) {
+        return didChange;
+    }
+
+    const traversedTargets: NestedRecordTarget[] = [];
+    let current: Record<string, unknown> = record;
+    for (let index = 0; index < segments.length - 1; index++) {
+        const matchedKey = findMatchingRecordKey(current, segments[index]);
+        const value = matchedKey === null ? undefined : current[matchedKey];
+        if (matchedKey === null || !isRecord(value)) {
+            return didChange;
+        }
+        traversedTargets.push({ parent: current, key: matchedKey });
+        current = value;
+    }
+
+    const leafKey = findMatchingRecordKey(current, segments[segments.length - 1]);
+    if (leafKey === null) {
+        return didChange;
+    }
+
+    delete current[leafKey];
+    didChange = true;
+
+    for (let index = traversedTargets.length - 1; index >= 0; index--) {
+        const { parent, key } = traversedTargets[index];
+        const value = parent[key];
+        if (!isRecord(value) || Object.keys(value).length > 0) {
+            break;
+        }
+        delete parent[key];
+    }
+
+    return didChange;
 }
 
 export interface PinnedNoteContextValue {

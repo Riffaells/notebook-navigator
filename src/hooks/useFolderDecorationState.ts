@@ -60,6 +60,7 @@ function useFolderDecorationModel({ settings, navRainbowState, source }: UseFold
             defaultSortOrder: settings.folderSortOrder,
             childSortOrderOverrides: settings.folderTreeSortOverrides,
             getFolderSortName: source.getFolderSortName,
+            getFolderSortRank: source.getFolderSortRank,
             isFolderExcluded: source.folderExclusionByFolderNote,
             includeDescendantSiblingGroups: shouldIncludeDescendantSiblingGroups
         });
@@ -68,6 +69,7 @@ function useFolderDecorationModel({ settings, navRainbowState, source }: UseFold
         settings.folderTreeSortOverrides,
         source.folderExclusionByFolderNote,
         source.getFolderSortName,
+        source.getFolderSortRank,
         source.hiddenFolders,
         source.rootFolderOrderMap,
         source.rootFolders,

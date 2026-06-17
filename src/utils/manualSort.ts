@@ -22,7 +22,7 @@ import type { NotebookNavigatorSettings } from '../settings';
 import type { ManualSortNewNotePlacement } from '../settings/types';
 import { getErrorMessage } from './errorUtils';
 import { deserializeIconFromFrontmatterCompat, normalizeCanonicalIconId, serializeIconForFrontmatter } from './iconizeFormat';
-import { casefold, findMatchingRecordKey } from './recordUtils';
+import { casefold, deleteNestedRecordKey, findMatchingRecordKey, findNestedRecordTarget } from './recordUtils';
 import { isRecord } from './typeGuards';
 
 export const MANUAL_SORT_RANK_STEP = 1000;
@@ -385,14 +385,14 @@ export function getCachedManualSortPropertyState(app: App, file: TFile, property
         return { hasProperty: false, rank: null };
     }
 
-    const targetKey = findMatchingRecordKey(frontmatter, propertyKey);
-    if (targetKey === null) {
+    const target = findNestedRecordTarget(frontmatter, propertyKey, false);
+    if (target === null) {
         return { hasProperty: false, rank: null };
     }
 
     return {
         hasProperty: true,
-        rank: parseManualSortRank(frontmatter[targetKey])
+        rank: parseManualSortRank(target.parent[target.key])
     };
 }
 
@@ -533,8 +533,8 @@ function hasCachedManualSortValue(app: App, file: TFile, propertyKey: string, or
         return false;
     }
 
-    const targetKey = findMatchingRecordKey(frontmatter, propertyKey) ?? propertyKey;
-    return isManualSortValueEqual(frontmatter[targetKey], order);
+    const target = findNestedRecordTarget(frontmatter, propertyKey, false);
+    return target !== null && isManualSortValueEqual(target.parent[target.key], order);
 }
 
 function getRankFromMap(rankByPath: ReadonlyMap<string, number>, path: string): number | null {
@@ -936,13 +936,12 @@ export async function writeManualSortAssignments(
         let didChange = false;
         try {
             await app.fileManager.processFrontMatter(file, (frontmatter: Record<string, unknown>) => {
-                const existingKey = findMatchingRecordKey(frontmatter, propertyKey);
-                const targetKey = existingKey ?? propertyKey;
-                if (isManualSortValueEqual(frontmatter[targetKey], assignment.value)) {
+                const target = findNestedRecordTarget(frontmatter, propertyKey, true);
+                if (target === null || isManualSortValueEqual(target.parent[target.key], assignment.value)) {
                     return;
                 }
 
-                frontmatter[targetKey] = assignment.value;
+                target.parent[target.key] = assignment.value;
                 didChange = true;
             });
         } catch (error) {
@@ -991,13 +990,7 @@ export async function removeManualSortProperty(app: App, files: readonly TFile[]
         let didChange = false;
         try {
             await app.fileManager.processFrontMatter(file, (frontmatter: Record<string, unknown>) => {
-                Object.keys(frontmatter).forEach(key => {
-                    if (casefold(key) !== targetKey) {
-                        return;
-                    }
-                    delete frontmatter[key];
-                    didChange = true;
-                });
+                didChange = deleteNestedRecordKey(frontmatter, normalizedPropertyKey);
             });
         } catch (error) {
             failures.push({

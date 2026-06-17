@@ -29,6 +29,7 @@ import {
     getCachedManualSortGroupHeaderValue,
     getCachedManualSortRank,
     getManualSortGroupHeaderPropertyKey,
+    hasCachedManualSortProperty,
     isManualSortValueEqual,
     isValidManualSortPropertyKey,
     MANUAL_SORT_RANK_STEP,
@@ -694,6 +695,67 @@ describe('manual sort helpers', () => {
         expect(processFrontMatter).toHaveBeenCalledTimes(1);
         expect(first.frontmatter).toEqual({ index: 'old' });
         expect(second.frontmatter).toEqual({ index: 1500 });
+    });
+
+    it('writes order values into nested objects via dot-path property keys', async () => {
+        const first = createFile('notes/first.md', { obsi: { order: 1000, pinned: true } });
+        const second = createFile('notes/second.md', {});
+        const third = createFile('notes/third.md', { 'obsi.order': 500 });
+        const processFrontMatter = vi.fn(async (file: TFile, callback: (frontmatter: Record<string, unknown>) => void) => {
+            callback((file as TFile & { frontmatter: Record<string, unknown> }).frontmatter);
+        });
+        const app = createApp([first, second, third], processFrontMatter);
+
+        const result = await writeManualSortOrder(app, [first, second, third], 'obsi.order');
+
+        expect(result).toEqual({ updated: 2, skipped: 1, failed: 0, failures: [] });
+        expect(first.frontmatter).toEqual({ obsi: { order: 1000, pinned: true } });
+        expect(second.frontmatter).toEqual({ obsi: { order: 2000 } });
+        // Literal dotted keys keep precedence over nested traversal.
+        expect(third.frontmatter).toEqual({ 'obsi.order': 3000 });
+    });
+
+    it('falls back to a literal dotted key when the nested path is blocked', async () => {
+        const file = createFile('notes/first.md', { obsi: 'flat' });
+        const processFrontMatter = vi.fn(async (target: TFile, callback: (frontmatter: Record<string, unknown>) => void) => {
+            callback((target as TFile & { frontmatter: Record<string, unknown> }).frontmatter);
+        });
+        const app = createApp([file], processFrontMatter);
+
+        const result = await writeManualSortOrder(app, [file], 'obsi.order');
+
+        expect(result).toEqual({ updated: 1, skipped: 0, failed: 0, failures: [] });
+        expect(file.frontmatter).toEqual({ obsi: 'flat', 'obsi.order': 1000 });
+    });
+
+    it('removes nested manual sort properties and drops emptied parents', async () => {
+        const first = createFile('notes/first.md', { obsi: { order: 1000 }, title: 'First' });
+        const second = createFile('notes/second.md', { obsi: { order: 2000, pinned: true } });
+        const third = createFile('notes/third.md', { 'obsi.order': 3000 });
+        const processFrontMatter = vi.fn(async (file: TFile, callback: (frontmatter: Record<string, unknown>) => void) => {
+            callback((file as TFile & { frontmatter: Record<string, unknown> }).frontmatter);
+        });
+        const app = createApp([first, second, third], processFrontMatter);
+
+        const result = await removeManualSortProperty(app, [first, second, third], 'obsi.order');
+
+        expect(result).toEqual({ updated: 3, skipped: 0, failed: 0, failures: [] });
+        expect(first.frontmatter).toEqual({ title: 'First' });
+        expect(second.frontmatter).toEqual({ obsi: { pinned: true } });
+        expect(third.frontmatter).toEqual({});
+    });
+
+    it('reads cached ranks from nested objects via dot-path property keys', () => {
+        const file = createFile('notes/first.md', { Obsi: { Order: 1500 } });
+        const processFrontMatter = vi.fn();
+        const app = createApp([file], processFrontMatter);
+
+        expect(getCachedManualSortRank(app, file, 'obsi.order')).toBe(1500);
+        expect(hasCachedManualSortProperty(app, file, 'obsi.order')).toBe(true);
+        expect(hasCachedManualSortProperty(app, file, 'obsi.missing')).toBe(false);
+        expect(
+            areManualSortAssignmentsCached(app, [file], 'obsi.order', [{ path: file.path, value: 1500 }])
+        ).toBe(true);
     });
 
     it('removes manual sort properties while preserving unrelated frontmatter', async () => {

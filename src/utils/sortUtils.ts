@@ -27,7 +27,7 @@ import {
     type PropertySortSecondaryOption
 } from '../settings/types';
 import { NavigationItemType, ItemType, type ItemType as ItemTypeValue } from '../types';
-import { casefold, getMatchingRecordValue } from './recordUtils';
+import { casefold, getMatchingNestedRecordValue } from './recordUtils';
 import { isRecord } from './typeGuards';
 import type { UXIconId } from './uxIcons';
 
@@ -169,7 +169,7 @@ export function getPropertySortValueFromRecord(frontmatter: unknown, propertyKey
         return null;
     }
 
-    const parts = extractPropertySortParts(getMatchingRecordValue(frontmatter, propertyKey));
+    const parts = extractPropertySortParts(getMatchingNestedRecordValue(frontmatter, propertyKey));
     if (parts.length === 0) {
         return null;
     }

@@ -126,6 +126,54 @@ describe('treeFlattener flattenFolderTree', () => {
         expect(traversalState.siblingPathsByParent.get('Projects')).toEqual(['Projects/bravo', 'Projects/alpha']);
     });
 
+    it('orders sibling folders by folder note rank before falling back to names', () => {
+        const alpha = createFolder('Projects/alpha');
+        const bravo = createFolder('Projects/bravo');
+        const charlie = createFolder('Projects/charlie');
+        const delta = createFolder('Projects/delta');
+        const projects = createFolder('Projects', [alpha, bravo, charlie, delta]);
+        const root = createFolder('/', [projects]);
+
+        const ranks = new Map<string, number>([
+            ['Projects/charlie', 1],
+            ['Projects/delta', 2]
+        ]);
+
+        const traversalState = buildVisibleFolderTraversalState({
+            rootFolders: [root],
+            excludePatterns: [],
+            defaultSortOrder: 'alpha-asc',
+            getFolderSortRank: folder => ranks.get(folder.path) ?? null
+        });
+
+        // Ranked folders come first in rank order, unranked follow alphabetically.
+        expect(traversalState.siblingPathsByParent.get('Projects')).toEqual([
+            'Projects/charlie',
+            'Projects/delta',
+            'Projects/alpha',
+            'Projects/bravo'
+        ]);
+    });
+
+    it('keeps the root order map precedence over folder note ranks', () => {
+        const alpha = createFolder('alpha');
+        const bravo = createFolder('bravo');
+        const root = createFolder('/', [alpha, bravo]);
+
+        const traversalState = buildVisibleFolderTraversalState({
+            rootFolders: [root],
+            excludePatterns: [],
+            defaultSortOrder: 'alpha-asc',
+            rootOrderMap: new Map([
+                ['bravo', 0],
+                ['alpha', 1]
+            ]),
+            getFolderSortRank: folder => (folder.path === 'alpha' ? 1 : null)
+        });
+
+        expect(traversalState.siblingPathsByParent.get('/')).toEqual(['bravo', 'alpha']);
+    });
+
     it('does not mutate caller-owned root folder arrays when sorting root siblings', () => {
         const bravo = createFolder('bravo');
         const alpha = createFolder('alpha');

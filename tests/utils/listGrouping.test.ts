@@ -146,13 +146,44 @@ describe('resolveEffectiveListGroupingForSort', () => {
         ).toBe('date');
     });
 
-    it('locks manual sort to custom groups', () => {
+    it('keeps folder grouping for manual sort in folder views grouped by folder', () => {
         expect(
             resolveEffectiveListGroupingForSort({
                 groupBy: 'folder',
                 sortOption: 'property-asc',
                 selectionType: ItemType.FOLDER,
                 isManualSortActive: true
+            })
+        ).toBe('folder');
+    });
+
+    it('uses custom groups for manual sort when not grouping a folder view by folder', () => {
+        expect(
+            resolveEffectiveListGroupingForSort({
+                groupBy: 'date',
+                sortOption: 'property-asc',
+                selectionType: ItemType.FOLDER,
+                isManualSortActive: true
+            })
+        ).toBe('custom');
+        expect(
+            resolveEffectiveListGroupingForSort({
+                groupBy: 'folder',
+                sortOption: 'property-asc',
+                selectionType: ItemType.TAG,
+                isManualSortActive: true
+            })
+        ).toBe('custom');
+    });
+
+    it('always flattens to custom groups while the manual sort edit panel is open', () => {
+        expect(
+            resolveEffectiveListGroupingForSort({
+                groupBy: 'folder',
+                sortOption: 'property-asc',
+                selectionType: ItemType.FOLDER,
+                isManualSortActive: true,
+                isManualSortEditActive: true
             })
         ).toBe('custom');
     });

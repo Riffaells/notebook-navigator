@@ -224,6 +224,7 @@ export function useNavigationPaneTreeSections({
             defaultSortOrder: settings.folderSortOrder,
             childSortOrderOverrides: settings.folderTreeSortOverrides,
             getFolderSortName: sourceState.getFolderSortName,
+            getFolderSortRank: sourceState.getFolderSortRank,
             isFolderExcluded: sourceState.folderExclusionByFolderNote
         });
     }, [
@@ -232,6 +233,7 @@ export function useNavigationPaneTreeSections({
         settings.folderTreeSortOverrides,
         sourceState.folderExclusionByFolderNote,
         sourceState.getFolderSortName,
+        sourceState.getFolderSortRank,
         sourceState.hiddenFolders,
         sourceState.rootFolderOrderMap,
         sourceState.rootFolders

@@ -95,6 +95,7 @@ export interface NavigationPaneSourceState {
     tagDataVersion: number;
     propertyDataVersion: number;
     getFolderSortName: (folder: TFolder) => string;
+    getFolderSortRank: ((folder: TFolder) => number | null) | undefined;
     folderExclusionByFolderNote: ((folder: TFolder) => boolean) | undefined;
     recentNotesHiddenFileMatcher: ReturnType<typeof createFileHiddenMatcher>;
     fileChangeVersion: number;
@@ -142,6 +143,7 @@ export function useNavigationPaneSourceState({
         tagDataVersion,
         propertyDataVersion,
         getFolderSortName,
+        getFolderSortRank,
         folderExclusionByFolderNote
     } = folderNavigationSource;
 
@@ -282,6 +284,7 @@ export function useNavigationPaneSourceState({
             tagDataVersion,
             propertyDataVersion,
             getFolderSortName,
+            getFolderSortRank,
             folderExclusionByFolderNote,
             recentNotesHiddenFileMatcher,
             fileChangeVersion
@@ -323,6 +326,7 @@ export function useNavigationPaneSourceState({
             tagDataVersion,
             propertyDataVersion,
             getFolderSortName,
+            getFolderSortRank,
             folderExclusionByFolderNote,
             recentNotesHiddenFileMatcher,
             fileChangeVersion

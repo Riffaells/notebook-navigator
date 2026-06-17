@@ -535,6 +535,23 @@ describe('property sort keys', () => {
         expect(getPropertySortValueFromRecord({ order: [] }, 'order')).toBe(null);
     });
 
+    it('extracts property sort values from nested objects via dot-path keys', () => {
+        expect(getPropertySortValueFromRecord({ obsi: { order: 2 } }, 'obsi.order')).toBe('2');
+        expect(getPropertySortValueFromRecord({ Obsi: { Order: 'two' } }, 'obsi.order')).toBe('two');
+        expect(getPropertySortValueFromRecord({ a: { b: { c: [1, 2] } } }, 'a.b.c')).toBe('1 2');
+        expect(getPropertySortValueFromRecord({ obsi: { order: 2 } }, 'obsi.missing')).toBe(null);
+        expect(getPropertySortValueFromRecord({ obsi: 'flat' }, 'obsi.order')).toBe(null);
+    });
+
+    it('prefers literal dotted keys over nested dot-path traversal', () => {
+        expect(getPropertySortValueFromRecord({ 'obsi.order': 'literal', obsi: { order: 'nested' } }, 'obsi.order')).toBe('literal');
+        expect(getPropertySortValueFromRecord({ obsi: { order: 'nested' } }, 'obsi.order')).toBe('nested');
+    });
+
+    it('returns null for nested objects without dot-path resolution', () => {
+        expect(getPropertySortValueFromRecord({ obsi: { order: 2 } }, 'obsi')).toBe(null);
+    });
+
     it('ignores invalid property sort key values', () => {
         expect(parsePropertySortKeys(['published'])).toEqual([]);
     });

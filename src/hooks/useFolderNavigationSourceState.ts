@@ -34,6 +34,8 @@ import {
 import { resolveFolderDisplayName } from '../utils/folderDisplayName';
 import { resolveFolderNoteName } from '../utils/folderNoteName';
 import { getFolderNote, getFolderNoteDetectionSettings } from '../utils/folderNotes';
+import { getCachedManualSortRank } from '../utils/manualSort';
+import { getManualSortPropertyKey } from '../utils/sortUtils';
 import { EXCALIDRAW_BASENAME_SUFFIX } from '../utils/fileNameUtils';
 import { getParentFolderPath, getPathBaseName } from '../utils/pathUtils';
 import { getCachedFileTags } from '../utils/tagUtils';
@@ -56,6 +58,7 @@ export interface FolderNavigationSourceState {
     tagDataVersion: number;
     propertyDataVersion: number;
     getFolderSortName: (folder: TFolder) => string;
+    getFolderSortRank: ((folder: TFolder) => number | null) | undefined;
     folderExclusionByFolderNote: ((folder: TFolder) => boolean) | undefined;
     isFolderExcluded: (folderPath: string) => boolean;
 }
@@ -97,12 +100,8 @@ export function useFolderNavigationSourceState({
         );
     }, [settings.enableFolderNotes, hiddenFilePropertyMatcher, hiddenFileTags, folderVisibilityFileNameMatcher]);
 
-    const isFolderNoteRelatedPath = useCallback(
+    const isFolderNotePath = useCallback(
         (path: string): boolean => {
-            if (!shouldEvaluateFolderNoteExclusions) {
-                return false;
-            }
-
             const parentPath = getParentFolderPath(path);
             if (parentPath === '/') {
                 return false;
@@ -129,10 +128,19 @@ export function useFolderNavigationSourceState({
 
             return extension === 'md' && basename === `${expectedName}${EXCALIDRAW_BASENAME_SUFFIX}`;
         },
-        [folderNoteSettings, shouldEvaluateFolderNoteExclusions]
+        [folderNoteSettings]
     );
 
+    const isFolderNoteRelatedPath = useCallback(
+        (path: string): boolean => shouldEvaluateFolderNoteExclusions && isFolderNotePath(path),
+        [isFolderNotePath, shouldEvaluateFolderNoteExclusions]
+    );
+
+    const manualSortPropertyKey = getManualSortPropertyKey(settings);
+    const shouldTrackFolderNoteRanks = settings.enableFolderNotes && manualSortPropertyKey.length > 0;
+
     const [folderExclusionVersion, setFolderExclusionVersion] = useState(0);
+    const [folderRankVersion, setFolderRankVersion] = useState(0);
     const [fileChangeVersion, setFileChangeVersion] = useState(0);
     const bumpFileChangeVersion = useCallback(() => {
         setFileChangeVersion(value => value + 1);
@@ -141,11 +149,18 @@ export function useFolderNavigationSourceState({
         (change: RootFileChangeEvent) => {
             bumpFileChangeVersion();
             onFileChange?.(change);
-            if (isFolderNoteRelatedPath(change.path) || (change.oldPath !== undefined && isFolderNoteRelatedPath(change.oldPath))) {
+            const isFolderNoteChange = isFolderNotePath(change.path) || (change.oldPath !== undefined && isFolderNotePath(change.oldPath));
+            if (!isFolderNoteChange) {
+                return;
+            }
+            if (shouldEvaluateFolderNoteExclusions) {
                 setFolderExclusionVersion(value => value + 1);
             }
+            if (shouldTrackFolderNoteRanks) {
+                setFolderRankVersion(value => value + 1);
+            }
         },
-        [bumpFileChangeVersion, isFolderNoteRelatedPath, onFileChange]
+        [bumpFileChangeVersion, isFolderNotePath, onFileChange, shouldEvaluateFolderNoteExclusions, shouldTrackFolderNoteRanks]
     );
 
     const { rootFolders, rootLevelFolders, rootFolderOrderMap, missingRootFolderPaths } = useRootFolderOrder({
@@ -314,6 +329,51 @@ export function useFolderNavigationSourceState({
         };
     }, [app, settings.customVaultName, settings.useFrontmatterMetadata, metadataService, folderDisplayNameVersion]);
 
+    // Re-sorts the folder tree when a folder note's frontmatter changes (manual sort rank edits)
+    useEffect(() => {
+        if (!shouldTrackFolderNoteRanks) {
+            return;
+        }
+
+        const bumpFolderRankVersion = debounce(
+            () => {
+                setFolderRankVersion(version => version + 1);
+            },
+            TIMEOUTS.FILE_OPERATION_DELAY,
+            true
+        );
+        const eventRef = app.metadataCache.on('changed', file => {
+            if (isFolderNotePath(file.path)) {
+                bumpFolderRankVersion();
+            }
+        });
+
+        return () => {
+            app.metadataCache.offref(eventRef);
+            bumpFolderRankVersion.cancel();
+        };
+    }, [app, isFolderNotePath, shouldTrackFolderNoteRanks]);
+
+    const getFolderSortRank = useMemo(() => {
+        void folderRankVersion;
+        if (!shouldTrackFolderNoteRanks) {
+            return undefined;
+        }
+
+        const rankByPath = new Map<string, number | null>();
+        return (folder: TFolder): number | null => {
+            const cachedRank = rankByPath.get(folder.path);
+            if (cachedRank !== undefined) {
+                return cachedRank;
+            }
+
+            const folderNote = getFolderNote(folder, folderNoteSettings);
+            const rank = folderNote ? getCachedManualSortRank(app, folderNote, manualSortPropertyKey) : null;
+            rankByPath.set(folder.path, rank);
+            return rank;
+        };
+    }, [app, folderNoteSettings, folderRankVersion, manualSortPropertyKey, shouldTrackFolderNoteRanks]);
+
     const folderExclusionByFolderNote = useMemo(() => {
         void folderExclusionVersion;
         if (!shouldEvaluateFolderNoteExclusions) {
@@ -429,6 +489,7 @@ export function useFolderNavigationSourceState({
             tagDataVersion,
             propertyDataVersion,
             getFolderSortName,
+            getFolderSortRank,
             folderExclusionByFolderNote,
             isFolderExcluded
         }),
@@ -437,6 +498,7 @@ export function useFolderNavigationSourceState({
             folderDisplayVersion,
             fileChangeVersion,
             getFolderSortName,
+            getFolderSortRank,
             hiddenFolders,
             isFolderExcluded,
             metadataDecorationVersion,
