@@ -40,6 +40,7 @@ import { CommandQueueService } from './services/CommandQueueService';
 import { OmnisearchService } from './services/OmnisearchService';
 import { FileSystemOperations } from './services/FileSystemService';
 import { getIconService } from './services/icons';
+import { LucideIconProvider } from './services/icons/providers/LucideIconProvider';
 import { VaultIconProvider } from './services/icons/providers/VaultIconProvider';
 import { RecentNotesService } from './services/RecentNotesService';
 import { ExternalIconProviderController } from './services/icons/external/ExternalIconProviderController';
@@ -530,6 +531,19 @@ export default class NotebookNavigatorPlugin extends Plugin implements ISettings
                 }
             );
         }
+
+        // Re-render icons when add-custom-icons (or any plugin using addIcon()) finishes
+        // registering its SVGs. Without this, setIcon() is called before the icons land
+        // in Obsidian's registry and the file tree shows empty placeholders.
+        const handleCustomIconsLoaded = () => {
+            const lucideProvider = iconService.getProvider('lucide');
+            if (lucideProvider instanceof LucideIconProvider) {
+                lucideProvider.clearCache();
+            }
+            iconService.notifyIconAssetsChanged();
+        };
+        window.addEventListener('add-custom-icons:loaded', handleCustomIconsLoaded);
+        this.register(() => window.removeEventListener('add-custom-icons:loaded', handleCustomIconsLoaded));
 
         // Re-sync icon settings when settings update
         this.registerSettingsUpdateListener('external-icon-controller', () => {

@@ -36,9 +36,12 @@ const LUCIDE_PREFIX = 'lucide-';
 export class LucideIconProvider implements IconProvider {
     id = 'lucide';
     name = 'Lucide';
-    // Caches the raw prefixed identifiers returned by Obsidian so we avoid
-    // extra `getIconIds()` calls.
     private iconCache: string[] | null = null;
+
+    /** Drops the cached icon list so the next call re-reads from Obsidian. */
+    clearCache(): void {
+        this.iconCache = null;
+    }
 
     /**
      * Lucide icons are bundled with Obsidian and have no separate version
